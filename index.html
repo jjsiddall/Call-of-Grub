@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Grub Smash</title>
+
+<style>
+
+body{
+margin:0;
+font-family:Arial;
+background:#eaf7e1;
+display:flex;
+flex-direction:column;
+align-items:center;
+}
+
+h1{
+margin:20px 0 10px;
+}
+
+#hud{
+display:flex;
+gap:24px;
+margin-bottom:12px;
+font-size:20px;
+font-weight:bold;
+}
+
+#game{
+position:relative;
+width:800px;
+height:500px;
+background:linear-gradient(#8fd36b 0%, #6db34f 70%, #5a3f24 70%, #4a321d 100%);
+border:4px solid #333;
+overflow:hidden;
+border-radius:12px;
+cursor:crosshair;
+}
+
+/* WIGGLE ANIMATION */
+
+@keyframes wiggle{
+0% { transform: rotate(-3deg); }
+50% { transform: rotate(3deg); }
+100% { transform: rotate(-3deg); }
+}
+
+.grub{
+position:absolute;
+width:64px;
+height:34px;
+transform-origin:center;
+animation:wiggle 0.7s infinite ease-in-out;
+}
+
+.grub-body{
+position:absolute;
+inset:0;
+}
+
+.segment{
+position:absolute;
+top:8px;
+height:18px;
+background:#f3e3b2;
+border:2px solid #8f7a4a;
+border-radius:999px;
+box-shadow:
+inset -3px -2px 0 rgba(0,0,0,0.08),
+inset 2px 2px 0 rgba(255,255,255,0.25);
+}
+
+.segment.s1{left:2px;width:18px;height:16px;top:9px;}
+.segment.s2{left:14px;width:19px;height:18px;top:8px;}
+.segment.s3{left:27px;width:19px;height:19px;top:7px;}
+.segment.s4{left:41px;width:18px;height:17px;top:8px;}
+
+.head{
+position:absolute;
+left:0;
+top:8px;
+width:18px;
+height:18px;
+background:#e9d79e;
+border:2px solid #8f7a4a;
+border-radius:55% 45% 50% 50%;
+z-index:2;
+}
+
+.eye{
+position:absolute;
+width:3px;
+height:3px;
+background:#222;
+border-radius:50%;
+top:6px;
+}
+
+.eye.left{left:4px;}
+.eye.right{left:10px;}
+
+.mouth{
+position:absolute;
+left:5px;
+top:11px;
+width:6px;
+height:3px;
+border-bottom:2px solid #7a5c3a;
+border-radius:0 0 8px 8px;
+}
+
+.stripe{
+position:absolute;
+width:2px;
+height:12px;
+background:rgba(139,122,74,0.35);
+top:11px;
+border-radius:2px;
+}
+
+.stripe.st1{left:18px;}
+.stripe.st2{left:30px;}
+.stripe.st3{left:43px;}
+.stripe.st4{left:54px;}
+
+.leg{
+position:absolute;
+width:7px;
+height:7px;
+border-bottom:2px solid #7c683f;
+border-left:2px solid #7c683f;
+border-radius:0 0 0 6px;
+top:23px;
+}
+
+.leg.l1{left:14px;transform:rotate(-20deg);}
+.leg.l2{left:25px;transform:rotate(-10deg);}
+.leg.l3{left:38px;transform:rotate(8deg);}
+.leg.l4{left:50px;transform:rotate(18deg);}
+
+.splat{
+position:absolute;
+width:60px;
+height:60px;
+background:radial-gradient(circle,#5b2 0%,#7c3 60%,transparent 70%);
+border-radius:50%;
+pointer-events:none;
+opacity:0.8;
+}
+
+#message{
+margin-top:12px;
+font-size:22px;
+font-weight:bold;
+min-height:30px;
+}
+
+button{
+margin-top:10px;
+padding:10px 18px;
+font-size:16px;
+cursor:pointer;
+border-radius:8px;
+border:none;
+}
+
+</style>
+</head>
+
+<body>
+
+<h1>Grub Smash</h1>
+
+<div id="hud">
+<div>Score: <span id="score">0</span></div>
+<div>Missed: <span id="missed">0</span></div>
+<div>Time: <span id="time">30</span></div>
+</div>
+
+<div id="game"></div>
+
+<div id="message"></div>
+
+<button id="restart">Restart</button>
+
+<script>
+
+const game=document.getElementById("game");
+const scoreEl=document.getElementById("score");
+const missedEl=document.getElementById("missed");
+const timeEl=document.getElementById("time");
+const messageEl=document.getElementById("message");
+const restartBtn=document.getElementById("restart");
+
+let score=0;
+let missed=0;
+let timeLeft=30;
+let gameOver=false;
+
+let spawnInterval;
+let timerInterval;
+
+function updateHud(){
+scoreEl.textContent=score;
+missedEl.textContent=missed;
+timeEl.textContent=timeLeft;
+}
+
+function random(min,max){
+return Math.random()*(max-min)+min;
+}
+
+function createSplat(x,y){
+
+const splat=document.createElement("div");
+splat.className="splat";
+
+splat.style.left=`${x-30}px`;
+splat.style.top=`${y-30}px`;
+
+game.appendChild(splat);
+
+setTimeout(()=>splat.remove(),300);
+}
+
+function spawnGrub(){
+
+if(gameOver)return;
+
+const grub=document.createElement("div");
+grub.className="grub";
+
+grub.innerHTML=`
+<div class="grub-body">
+
+<div class="segment s1"></div>
+<div class="segment s2"></div>
+<div class="segment s3"></div>
+<div class="segment s4"></div>
+
+<div class="head">
+<div class="eye left"></div>
+<div class="eye right"></div>
+<div class="mouth"></div>
+</div>
+
+<div class="stripe st1"></div>
+<div class="stripe st2"></div>
+<div class="stripe st3"></div>
+<div class="stripe st4"></div>
+
+<div class="leg l1"></div>
+<div class="leg l2"></div>
+<div class="leg l3"></div>
+<div class="leg l4"></div>
+
+</div>
+`;
+
+const x=random(10,game.clientWidth-74);
+const y=random(40,game.clientHeight-80);
+
+grub.style.left=`${x}px`;
+grub.style.top=`${y}px`;
+
+game.appendChild(grub);
+
+/* EXTRA TIME TO SQUASH */
+
+const lifetime=random(900,1800)+300;
+
+grub.addEventListener("click",(e)=>{
+
+e.stopPropagation();
+
+if(gameOver)return;
+
+score++;
+updateHud();
+
+createSplat(x+32,y+17);
+
+grub.remove();
+
+});
+
+setTimeout(()=>{
+
+if(game.contains(grub)){
+
+grub.remove();
+missed++;
+updateHud();
+
+}
+
+},lifetime);
+
+}
+
+function startGame(){
+
+score=0;
+missed=0;
+timeLeft=30;
+gameOver=false;
+
+messageEl.textContent="";
+game.innerHTML="";
+
+updateHud();
+
+clearInterval(spawnInterval);
+clearInterval(timerInterval);
+
+spawnInterval=setInterval(()=>{
+spawnGrub();
+},500);
+
+timerInterval=setInterval(()=>{
+
+timeLeft--;
+updateHud();
+
+if(timeLeft<=0){
+endGame();
+}
+
+},1000);
+
+}
+
+function endGame(){
+
+gameOver=true;
+
+clearInterval(spawnInterval);
+clearInterval(timerInterval);
+
+messageEl.textContent=`Game Over! Final score: ${score}`;
+
+document.querySelectorAll(".grub").forEach(g=>g.remove());
+
+}
+
+restartBtn.addEventListener("click",startGame);
+
+game.addEventListener("click",(e)=>{
+
+if(gameOver)return;
+
+createSplat(e.offsetX,e.offsetY);
+
+});
+
+startGame();
+
+</script>
+
+</body>
+</html>
